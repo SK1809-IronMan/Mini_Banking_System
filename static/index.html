@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ABC FINANCE SOLUTIONS PVT. LTD.</title>
+    <style>
+        :root { --navy:#12355b; --blue:#2a6fdb; --bg:#f3f6fb; --ok:#1c8c4e; --bad:#c0392b; --line:#dde4ef; }
+        * { box-sizing: border-box; }
+        body { margin:0; font-family: system-ui, Segoe UI, Roboto, sans-serif; background:var(--bg); color:#1b2733; }
+        header { background:var(--navy); color:#fff; padding:14px 24px; display:flex; justify-content:space-between; align-items:center; }
+        header h1 { font-size:20px; margin:0; }
+        main { max-width:980px; margin:24px auto; padding:0 16px; }
+        .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:18px; margin-bottom:18px; }
+        h2 { font-size:16px; margin:0 0 12px; color:var(--navy); }
+        input, select, button { font:inherit; padding:9px 11px; border-radius:7px; border:1px solid #c5cfdd; }
+        button { background:var(--blue); color:#fff; border:none; cursor:pointer; }
+        button.alt { background:#fff; color:var(--blue); border:1px solid var(--blue); }
+        button.danger { background:var(--bad); }
+        .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:10px; }
+        .grid { display:grid; grid-template-columns: repeat(auto-fit,minmax(260px,1fr)); gap:18px; }
+        table { width:100%; border-collapse:collapse; font-size:14px; }
+        th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); }
+        th { color:#5a6b80; font-weight:600; }
+        .balance { font-size:30px; font-weight:700; color:var(--navy); }
+        .msg { padding:10px 14px; border-radius:7px; margin-bottom:14px; display:none; }
+        .msg.ok { background:#e6f6ec; color:var(--ok); display:block; }
+        .msg.err { background:#fdecea; color:var(--bad); display:block; }
+        .in { color:var(--ok); font-weight:600; } .out { color:var(--bad); font-weight:600; }
+        .tag { font-size:12px; padding:2px 8px; border-radius:99px; background:#e8eef9; }
+        .tag.frozen { background:#fdecea; color:var(--bad); }
+        .hidden { display:none; }
+        .scroll { overflow-x:auto; }
+    </style>
+</head>
+<body>
+<header>
+    <h1>ABC FINANCE SOLUTIONS PVT. LTD.</h1>
+    <div id="userbox" class="hidden"><span id="who"></span> <button class="alt" onclick="logout()">Logout</button></div>
+</header>
+<main>
+    <div id="msg" class="msg"></div>
+
+    <section id="authView" class="card" style="max-width:420px;margin:auto">
+        <h2 id="authTitle">Login</h2>
+        <div class="row"><input id="fullName" class="hidden" placeholder="Full name" style="width:100%"></div>
+        <div class="row"><input id="username" placeholder="Username" style="width:100%"></div>
+        <div class="row"><input id="password" type="password" placeholder="Password (8+ chars)" style="width:100%"></div>
+        <div class="row">
+            <button onclick="submitAuth()" id="authBtn">Login</button>
+            <button class="alt" onclick="toggleAuth()" id="toggleBtn">Create account</button>
+        </div>
+        <small>Login to explore ~SriKrishna</small>
+    </section>
+
+    <section id="appView" class="hidden">
+        <div id="adminView" class="card hidden">
+            <h2>Admin dashboard</h2>
+            <div id="summary" class="row"></div>
+            <div class="scroll"><table><thead><tr><th>Account</th><th>Holder</th><th>Type</th><th>Balance</th><th>Status</th><th></th></tr></thead>
+                <tbody id="adminRows"></tbody></table></div>
+        </div>
+
+        <div class="card">
+            <h2>My accounts</h2>
+            <div class="row">
+                <select id="accSelect" onchange="selectAccount()"></select>
+                <select id="newType"><option>savings</option><option>current</option></select>
+                <input id="newInitial" placeholder="Initial deposit (optional)" type="number" min="0" step="0.01">
+                <button class="alt" onclick="openAccount()">Open new account</button>
+            </div>
+            <div id="accInfo" class="hidden">
+                <div class="balance" id="balance"></div>
+                <div><span id="accNo"></span> <span class="tag" id="accStatus"></span></div>
+            </div>
+        </div>
+
+        <div class="grid" id="actions">
+            <div class="card"><h2>Deposit</h2>
+                <div class="row"><input id="depAmt" type="number" min="0" step="0.01" placeholder="Amount (Rs)"><button onclick="moneyAction('deposit')">Deposit</button></div></div>
+            <div class="card"><h2>Withdraw</h2>
+                <div class="row"><input id="witAmt" type="number" min="0" step="0.01" placeholder="Amount (Rs)"><button onclick="moneyAction('withdraw')">Withdraw</button></div></div>
+            <div class="card"><h2>Transfer</h2>
+                <div class="row"><input id="trfTo" placeholder="To account number"><input id="trfAmt" type="number" min="0" step="0.01" placeholder="Amount (Rs)"><button onclick="doTransfer()">Send</button></div></div>
+        </div>
+
+        <div class="card">
+            <h2>Transactions</h2>
+            <div class="row">
+                <select id="typeFilter" onchange="page=1;loadHistory()">
+                    <option value="">All types</option><option value="deposit">Deposit</option><option value="withdrawal">Withdrawal</option>
+                    <option value="transfer_in">Transfer in</option><option value="transfer_out">Transfer out</option>
+                </select>
+                <button class="alt" onclick="downloadStatement()">Download statement (CSV)</button>
+            </div>
+            <div class="scroll"><table><thead><tr><th>Date</th><th>Ref</th><th>Type</th><th>Amount</th><th>Balance</th><th>Details</th></tr></thead>
+                <tbody id="txnRows"></tbody></table></div>
+            <div class="row" style="margin-top:12px">
+                <button class="alt" onclick="changePage(-1)">Prev</button>
+                <span id="pageInfo"></span>
+                <button class="alt" onclick="changePage(1)">Next</button>
+            </div>
+        </div>
+    </section>
+</main>
+
+<script>
+    let tokens = null, role = null, isRegister = false, accounts = [], current = null, page = 1, totalPages = 1;
+
+    const $ = id => document.getElementById(id);
+    function show(text, ok = true) { const m = $('msg'); m.textContent = text; m.className = 'msg ' + (ok ? 'ok' : 'err'); setTimeout(() => m.className = 'msg', 5000); }
+    function el(tag, text, cls) { const e = document.createElement(tag); e.textContent = text ?? ''; if (cls) e.className = cls; return e; }
+
+    async function api(path, opts = {}, retry = true) {
+      const headers = { 'Content-Type': 'application/json' };
+      if (tokens) headers['Authorization'] = 'Bearer ' + tokens.access_token;
+      const res = await fetch('/api' + path, { ...opts, headers });
+      if (res.status === 401 && tokens && retry && path !== '/refresh') {   // try refresh token once
+        const r = await fetch('/api/refresh', { method: 'POST', headers: { Authorization: 'Bearer ' + tokens.refresh_token } });
+        if (r.ok) { tokens.access_token = (await r.json()).access_token; return api(path, opts, false); }
+        logout(); throw new Error('Session expired, please log in again');
+      }
+      if (path.endsWith('.csv') && res.ok) return res;
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Request failed');
+      return data;
+    }
+    const post = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body || {}) });
+    const guard = fn => async (...a) => { try { await fn(...a); } catch (e) { show(e.message, false); } };
+
+    function toggleAuth() {
+      isRegister = !isRegister;
+      $('authTitle').textContent = isRegister ? 'Create account' : 'Login';
+      $('authBtn').textContent = isRegister ? 'Register' : 'Login';
+      $('toggleBtn').textContent = isRegister ? 'Back to login' : 'Create account';
+      $('fullName').classList.toggle('hidden', !isRegister);
+    }
+
+    const submitAuth = guard(async () => {
+      const username = $('username').value, password = $('password').value;
+      if (isRegister) {
+        await post('/register', { username, password, full_name: $('fullName').value });
+        show('Registered! You can log in now.'); toggleAuth(); return;
+      }
+      const d = await post('/login', { username, password });
+      tokens = d; role = d.role;
+      $('who').textContent = d.full_name + ' (' + d.role + ')';
+      $('authView').classList.add('hidden'); $('appView').classList.remove('hidden'); $('userbox').classList.remove('hidden');
+      $('adminView').classList.toggle('hidden', role !== 'admin');
+      $('password').value = '';
+      await loadAccounts(); if (role === 'admin') await loadAdmin();
+    });
+
+    async function logout() {
+      try { if (tokens) await post('/logout'); } catch (e) {}
+      tokens = null; role = null; accounts = []; current = null;
+      $('appView').classList.add('hidden'); $('userbox').classList.add('hidden'); $('authView').classList.remove('hidden');
+    }
+
+    const loadAccounts = guard(async (keep) => {
+      accounts = (await api('/accounts')).accounts;
+      const sel = $('accSelect'); sel.replaceChildren();
+      accounts.forEach(a => { const o = el('option', a.account_number + ' (' + a.account_type + ')'); o.value = a.account_number; sel.appendChild(o); });
+      if (keep && accounts.some(a => a.account_number === keep)) sel.value = keep;
+      selectAccount();
+    });
+
+    function selectAccount() {
+      current = accounts.find(a => a.account_number === $('accSelect').value) || null;
+      $('accInfo').classList.toggle('hidden', !current);
+      $('actions').classList.toggle('hidden', !current);
+      if (!current) { $('txnRows').replaceChildren(); $('pageInfo').textContent = ''; return; }
+      $('balance').textContent = 'Rs ' + Number(current.balance).toLocaleString('en-IN', { minimumFractionDigits: 2 });
+      $('accNo').textContent = 'A/C ' + current.account_number;
+      const st = $('accStatus'); st.textContent = current.status; st.className = 'tag ' + current.status;
+      page = 1; loadHistory();
+    }
+
+    const openAccount = guard(async () => {
+      const body = { account_type: $('newType').value };
+      if ($('newInitial').value) body.initial_deposit = $('newInitial').value;
+      const a = await post('/accounts', body);
+      show('Account ' + a.account_number + ' opened'); $('newInitial').value = '';
+      await loadAccounts(a.account_number);
+    });
+
+    const moneyAction = guard(async (kind) => {
+      const input = kind === 'deposit' ? $('depAmt') : $('witAmt');
+      const d = await post('/accounts/' + current.account_number + '/' + kind, { amount: input.value });
+      show(d.message + ' (ref ' + d.reference + ')'); input.value = '';
+      await loadAccounts(current.account_number);
+    });
+
+    const doTransfer = guard(async () => {
+      const d = await post('/transfer', { from_account: current.account_number, to_account: $('trfTo').value.trim(), amount: $('trfAmt').value });
+      show(d.message + ' (ref ' + d.reference + ')'); $('trfAmt').value = '';
+      await loadAccounts(current.account_number);
+    });
+
+    const loadHistory = guard(async () => {
+      if (!current) return;
+      const t = $('typeFilter').value;
+      const d = await api('/accounts/' + current.account_number + '/transactions?per_page=8&page=' + page + (t ? '&type=' + t : ''));
+      totalPages = Math.max(1, Math.ceil(d.total / d.per_page));
+      const body = $('txnRows'); body.replaceChildren();
+      d.transactions.forEach(x => {
+        const tr = document.createElement('tr'), incoming = x.type === 'deposit' || x.type === 'transfer_in';
+        tr.append(el('td', x.created_at.replace('T', ' ').slice(0, 16)), el('td', x.reference), el('td', x.type.replace('_', ' ')),
+          el('td', (incoming ? '+' : '-') + x.amount, incoming ? 'in' : 'out'), el('td', x.balance_after),
+          el('td', (x.counterparty ? x.counterparty + ' - ' : '') + (x.description || '')));
+        body.appendChild(tr);
+      });
+      if (!d.transactions.length) { const tr = document.createElement('tr'); const td = el('td', 'No transactions yet'); td.colSpan = 6; tr.appendChild(td); body.appendChild(tr); }
+      $('pageInfo').textContent = 'Page ' + page + ' of ' + totalPages + ' (' + d.total + ' total)';
+    });
+
+    function changePage(n) { const p = page + n; if (p >= 1 && p <= totalPages) { page = p; loadHistory(); } }
+
+    const downloadStatement = guard(async () => {
+      const res = await api('/accounts/' + current.account_number + '/statement.csv');
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement('a'); a.href = url; a.download = 'statement_' + current.account_number + '.csv'; a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    const loadAdmin = guard(async () => {
+      const s = await api('/admin/summary');
+      const box = $('summary'); box.replaceChildren();
+      [['Customers', s.customers], ['Accounts', s.accounts], ['Frozen', s.frozen_accounts], ['Total deposits', 'Rs ' + s.total_deposits], ['Transactions', s.transactions]]
+        .forEach(([k, v]) => { const d = el('div', '', 'tag'); d.textContent = k + ': ' + v; box.appendChild(d); });
+      const rows = (await api('/admin/accounts')).accounts, body = $('adminRows'); body.replaceChildren();
+      rows.forEach(a => {
+        const tr = document.createElement('tr'), btn = el('button', a.status === 'active' ? 'Freeze' : 'Unfreeze', a.status === 'active' ? 'danger' : 'alt');
+        btn.onclick = guard(async () => { await post('/admin/accounts/' + a.account_number + '/' + (a.status === 'active' ? 'freeze' : 'unfreeze')); await loadAdmin(); await loadAccounts(current && current.account_number); });
+        const td = document.createElement('td'); td.appendChild(btn);
+        tr.append(el('td', a.account_number), el('td', a.full_name + ' (' + a.username + ')'), el('td', a.account_type), el('td', a.balance), el('td', a.status), td);
+        body.appendChild(tr);
+      });
+    });
+</script>
+</body>
+</html>
